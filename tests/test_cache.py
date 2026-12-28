@@ -1799,3 +1799,21 @@ def test_cache_filter_tolerates_deletion_by_callback():
 
     assert cache.get_many(matches) == {}
     assert len(cache) == 0
+
+
+@parametrize(
+    "ttl, exc",
+    [("1", TypeError), (True, TypeError), (float("nan"), ValueError), (Decimal("NaN"), ValueError)],
+)
+def test_cache_invalid_ttl(ttl, exc):
+    with pytest.raises(exc):
+        Cache(ttl=ttl)
+
+    cache = Cache()
+    with pytest.raises(exc):
+        cache.set("key", "value", ttl=ttl)
+    assert "key" not in cache
+
+    cache.set("key", "value")
+    with pytest.raises(exc):
+        cache.expire("key", ttl)
