@@ -209,10 +209,10 @@ class Cache:
                 raise ValueError("maxsize must be greater than or equal to 0")
 
         if ttl is not None:
-            if not isinstance(ttl, (int, float, Decimal)):
+            if isinstance(ttl, bool) or not isinstance(ttl, (int, float, Decimal)):
                 raise TypeError("ttl must be a number")
 
-            if not ttl >= 0:
+            if not _validate_ttl(ttl) >= 0:
                 raise ValueError("ttl must be greater than or equal to 0")
 
         if timer is not None:
@@ -446,7 +446,7 @@ class Cache:
             ttl = self.ttl
 
         # Calculate the deadline before replacing or evicting any existing entries.
-        expire_time = self.timer() + ttl if ttl and ttl > 0 else None
+        expire_time = self.timer() + ttl if (ttl := _validate_ttl(ttl)) > 0 else None
 
         old_value = UNSET
         if key not in self._cache:
@@ -596,7 +596,7 @@ class Cache:
                 self._delete(key, RemovalCause.EXPIRED)
                 return False
 
-            expire_time = now + ttl if ttl and ttl > 0 else None
+            expire_time = now + ttl if (ttl := _validate_ttl(ttl)) > 0 else None
             if expire_time is None:
                 self._expire_times.pop(key, None)
             else:
@@ -971,3 +971,11 @@ def _freeze_value(value: t.Any, typed: bool, active: set[int]) -> t.Hashable:
         frozen = _Identity(value)
 
     return (type(value), frozen) if typed else frozen
+
+
+def _validate_ttl(ttl: t.Union[int, float, Decimal]) -> t.Union[int, float, Decimal]:
+    if isinstance(ttl, bool) or not isinstance(ttl, (int, float, Decimal)):
+        raise TypeError("ttl must be a number")
+    if ttl != ttl:
+        raise ValueError("ttl must not be NaN")
+    return ttl
