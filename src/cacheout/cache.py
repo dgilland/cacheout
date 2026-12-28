@@ -934,7 +934,9 @@ def _freeze(value: t.Any, typed: bool, active: t.Optional[set[int]] = None) -> t
     if id(value) in active:
         # Keep only the recursive edge by identity; other fields remain structural.
         frozen = _Identity(value)
-        return (type(value), frozen) if typed else frozen
+        if typed:
+            return t.cast(t.Hashable, (type(value), frozen))
+        return frozen
     active.add(id(value))
     try:
         return _freeze_value(value, typed, active)
@@ -970,4 +972,6 @@ def _freeze_value(value: t.Any, typed: bool, active: set[int]) -> t.Hashable:
     else:
         frozen = _Identity(value)
 
-    return (type(value), frozen) if typed else frozen
+    if typed:
+        return t.cast(t.Hashable, (type(value), frozen))
+    return frozen
