@@ -26,3 +26,4 @@ Contributors
 - `anishpentyala@github <https://github.com/anishpentyala>`_
 - Yash Dhankhar, `OnlineBunker@github <https://github.com/OnlineBunker>`_
 - `FFspiky@github <https://github.com/FFspiky>`_
+- `bulbshalb23@github <https://github.com/bulbshalb23>`_

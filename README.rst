@@ -47,7 +47,7 @@ Roadmap
 Requirements
 ============
 
-- Python >= 3.7
+- Python >= 3.10
 
 
 Quickstart
@@ -209,7 +209,7 @@ Perform bulk operations with ``cache.set_many()``, ``cache.get_many()``, and ``c
     cache.set_many({'a': 1, 'b': 2, 'c': 3})
     assert cache.get_many(['a', 'b', 'c']) == {'a': 1, 'b': 2, 'c': 3}
     cache.delete_many(['a', 'b', 'c'])
-    assert cache.count() == 0
+    assert cache.size() == 0
 
 
 Use complex filtering in ``cache.get_many()`` and ``cache.delete_many()``:
@@ -325,7 +325,7 @@ Manage multiple caches using ``CacheManager``:
 
     cacheman = CacheManager({'a': {'maxsize': 100},
                              'b': {'maxsize': 200, 'ttl': 900},
-                             'c': {})
+                             'c': {}})
 
     cacheman['a'].set('key1', 'value1')
     value = cacheman['a'].get('key')
