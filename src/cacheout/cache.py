@@ -6,8 +6,10 @@ from decimal import Decimal
 from enum import Enum, auto
 import fnmatch
 from functools import partial, wraps
+import importlib
 import inspect
 import re
+import sys
 from threading import RLock
 import time
 from types import BuiltinMethodType, MethodWrapperType
@@ -45,6 +47,10 @@ T_ON_DELETE_CALLBACK = t.Optional[t.Callable[[t.Hashable, t.Any, "RemovalCause"]
 
 #: Sentinel value to indicate that an argument was not set.
 UNSET = object()
+
+# Parameter binding must tolerate unresolved Python 3.14 annotations.
+_annotationlib = importlib.import_module("annotationlib") if sys.version_info >= (3, 14) else None
+_SIGNATURE_OPTIONS = {"annotation_format": _annotationlib.Format.STRING} if _annotationlib else {}
 
 
 class MemoizedFunction(t.Protocol[P, R]):
@@ -764,7 +770,8 @@ class Cache:
 
         Type annotations preserve the wrapped function's parameters and return type, including
         for ``uncached``. The ``cache_key`` helper accepts the same parameters and returns the
-        hashable cache key. Memoized methods bind the instance when called, while their
+        hashable cache key. Unresolved deferred annotations do not prevent memoization. Memoized
+        methods bind the instance when called, while their
         ``uncached`` and ``cache_key`` helpers still require an explicit instance argument.
         Keys are tuples compared by equality, so distinct arguments can't
         collide. Unhashable arguments are frozen structurally (lists, tuples, dicts, sets) or
@@ -785,7 +792,7 @@ class Cache:
             # Preserve hashable callable keys and retain unhashable callables by identity.
             func_key = func if _is_hashable(func) else _Identity(func)
             try:
-                signature = inspect.signature(func, follow_wrapped=False)
+                signature = inspect.signature(func, follow_wrapped=False, **_SIGNATURE_OPTIONS)
             except (TypeError, ValueError):
                 # Some C callables (e.g. max) do not expose a signature.
                 signature = inspect.Signature(
