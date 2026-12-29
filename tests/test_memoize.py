@@ -1,5 +1,8 @@
+import asyncio
 from collections import OrderedDict
 from decimal import Decimal
+from functools import partial
+import sys
 import typing as t
 from unittest import mock
 
@@ -451,3 +454,61 @@ def test_memoized_method_binding_and_helpers():
     assert service.load.uncached(service, 1, label="item") == "item: 1"
     assert service.load.cache_key(service, 1, label="item") in cache
     assert service.load.invalidate() == 1
+
+
+@pytest.mark.parametrize("typed", [False, True])
+@pytest.mark.parametrize("kind", ["function", "partial", "callable", "async"])
+@pytest.mark.parametrize("annotation_kind", ["missing", "expression"])
+def test_memoize_supports_deferred_annotations(typed, kind, annotation_kind):
+    namespace = {}
+    source = (
+        "calls = []\n"
+        "annotation_calls = []\n"
+        "def annotation():\n"
+        "    annotation_calls.append(True)\n"
+        "    raise RuntimeError('annotation evaluated')\n"
+        "def function(value: Missing, /, *, extra: annotation() = 1) -> Missing:\n"
+        "    calls.append((value, extra))\n"
+        "    return value + extra\n"
+        "async def async_function(value: Missing, /, *, extra: annotation() = 1) -> Missing:\n"
+        "    calls.append((value, extra))\n"
+        "    return value + extra\n"
+        "class Callable:\n"
+        "    def __call__(self, value: Missing, /, *, extra: annotation() = 1) -> Missing:\n"
+        "        calls.append((value, extra))\n"
+        "        return value + extra\n"
+    )
+    if annotation_kind == "expression":
+        source = source.replace("Missing", "annotation()")
+    if sys.version_info < (3, 14):
+        source = "from __future__ import annotations\n" + source
+    exec(source, namespace)
+    if kind == "partial":
+        function = partial(namespace["function"], extra=2)
+        expected = 5
+    elif kind == "callable":
+        function = namespace["Callable"]()
+        expected = 4
+    else:
+        function = namespace["async_function" if kind == "async" else "function"]
+        expected = 4
+
+    cache = Cache()
+    memoized = cache.memoize(typed=typed)(function)
+    if kind == "async":
+        assert asyncio.run(memoized(3)) == expected
+        assert asyncio.run(memoized(3, extra=1)) == expected
+    else:
+        assert memoized(3) == expected
+        assert memoized(3, extra=expected - 3) == expected
+    assert namespace["calls"] == [(3, expected - 3)]
+    if annotation_kind == "missing":
+        assert namespace["annotation_calls"] == []
+    assert memoized.cache_key(3) == memoized.cache_key(3, extra=expected - 3)
+    with pytest.raises(TypeError):
+        memoized.cache_key(value=3)
+    with pytest.raises(TypeError):
+        memoized.cache_key(3, unknown=True)
+    assert memoized.uncached is function
+    assert memoized.invalidate() == 1
+    assert not cache.copy()

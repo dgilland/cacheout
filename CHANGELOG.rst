@@ -5,6 +5,9 @@ Changelog
 Unreleased
 ----------
 
+- Support unresolved deferred annotations when memoizing Python 3.14 callables, while preserving
+  parameter binding and default argument normalization.
+
 - Restore memoization of unhashable callable objects after the tuple-key rewrite. Match these
   callables by identity and invalidate their entries across repeated decorations of the same object.
 - Avoid stale LFU eviction counters when an on-set callback removes the inserted entry.
