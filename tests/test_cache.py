@@ -771,6 +771,20 @@ def test_cache_copy(cache: Cache):
     assert copied is not cache._cache
 
 
+def test_cache_views_exclude_expired_entries(cache: Cache, timer: Timer):
+    """Expired entries are absent from len/copy/keys/values/items/iteration."""
+    cache.set("old", 1, ttl=1)
+    cache.set("fresh", 2)
+    timer.time = 2
+
+    assert len(cache) == 1
+    assert cache.copy() == {"fresh": 2}
+    assert list(cache.keys()) == ["fresh"]
+    assert list(cache.values()) == [2]
+    assert list(cache.items()) == [("fresh", 2)]
+    assert list(cache) == ["fresh"]
+
+
 def test_cache_clear(cache: Cache):
     """Test that cache.clear() deletes all cache keys."""
     items = {"a": 1, "b": 2, "c": 3}
