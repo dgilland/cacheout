@@ -5,6 +5,8 @@ Changelog
 Unreleased
 ----------
 
+- Exclude expired entries from ``len(cache)``, ``copy()``, ``keys()``, ``values()``,
+  ``items()``, and iteration, matching ``has()`` and ``in``.
 - Restore memoization of unhashable callable objects after the tuple-key rewrite. Match these
   callables by identity and invalidate their entries across repeated decorations of the same object.
 - Avoid stale LFU eviction counters when an on-set callback removes the inserted entry.
