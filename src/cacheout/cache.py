@@ -246,7 +246,14 @@ class Cache:
 
     def __len__(self) -> int:
         with self._lock:
-            return len(self._cache)
+            if not self._expire_times:
+                return len(self._cache)
+            now = self.timer()
+            return sum(
+                1
+                for key in self._cache
+                if self._expire_times.get(key, now + 1) > now
+            )
 
     def __contains__(self, key: t.Hashable) -> bool:
         return self.has(key)
@@ -258,9 +265,16 @@ class Cache:
         return next(iter(self._cache))
 
     def copy(self) -> OrderedDict:
-        """Return a copy of the cache."""
+        """Return a copy of the cache, excluding expired entries."""
         with self._lock:
-            return self._cache.copy()
+            if not self._expire_times:
+                return self._cache.copy()
+            now = self.timer()
+            return OrderedDict(
+                (key, value)
+                for key, value in self._cache.items()
+                if self._expire_times.get(key, now + 1) > now
+            )
 
     def keys(self) -> t.KeysView:
         """
